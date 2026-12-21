@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股 ABC+H / SOP 3.0 多股互動研究儀表板</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy: #0f2a4a;
+      --mint-bg: #e6f4ef;
+      --mint-text: #0f766e;
+      --mint-border: #99d5c5;
+      --slate-bg: #f1f5f9;
+      --amber-bg: #fef6e6;
+      --amber-border: #b45309;
+    }
+    body {
+      font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: #eef2f6;
+      color: #1e293b;
+      margin: 0;
+    }
+    .report-card {
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(15, 42, 74, 0.08);
+      border: 1px solid #dbe3ec;
+      overflow: hidden;
+    }
+    .card-topbar {
+      background: var(--navy);
+      color: #ffffff;
+      padding: 10px 18px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-footer {
+      border-top: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      padding: 9px 18px;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .eyebrow { color: var(--mint-text); font-weight: 700; font-size: 12px; }
+    .kpi-card { background: var(--slate-bg); border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; }
+    .kpi-card.mint { background: var(--mint-bg); border-color: var(--mint-border); }
+    .kpi-card.amber { background: var(--amber-bg); border-color: #f0d098; }
+    .callout-navy { background: var(--navy); color: #f8fafc; border-radius: 10px; padding: 14px 16px; }
+    .callout-mint { background: var(--mint-bg); border-left: 4px solid var(--mint-text); border-radius: 8px; padding: 12px 14px; color: #134e4a; }
+    .callout-amber { background: var(--amber-bg); border-left: 4px solid var(--amber-border); border-radius: 8px; padding: 12px 14px; color: #78350f; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .data-table th { background: var(--navy); color: #fff; font-weight: 600; padding: 8px 10px; text-align: center; white-space: nowrap; }
+    .data-table th:first-child { text-align: left; }
+    .data-table td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; text-align: center; color: #1e293b; }
+    .data-table td:first-child { text-align: left; font-weight: 500; }
+    .data-table tbody tr:nth-child(even) { background: #f8fafc; }
+    .data-table tbody tr.row-highlight { background: var(--mint-bg) !important; font-weight: 700; color: #064e3b; }
+    .matrix-cell { cursor: pointer; font-weight: 700; font-size: 11px; border: 1px solid #ffffff; }
+    .matrix-cell:hover { box-shadow: inset 0 0 0 2px var(--navy); }
+    .matrix-cell.selected { outline: 2px solid #0f2a4a; outline-offset: -2px; }
+    .status-有 { background: #d9f2e7; color: #0b5e46; }
+    .status-部 { background: #fef3d6; color: #92400e; }
+    .status-缺 { background: #fde2de; color: #991b1b; }
+    .status-無 { background: #ffffff; color: #94a3b8; font-weight: 500; }
+    .badge-pass { background: #d9f2e7; color: #0b5e46; border: 1px solid #99d5c5; }
+    .badge-fail { background: #fde2de; color: #991b1b; border: 1px solid #f5b7af; }
+    .badge-wait { background: #fef3d6; color: #92400e; border: 1px solid #f3d28f; }
+    .tab-btn { white-space: nowrap; transition: all 0.15s ease; }
+    .tab-btn.active { background: #0f766e; color: #ffffff; border-color: #5eead4; font-weight: 700; }
+    .slider-accent { accent-color: #0f766e; }
+    .num { font-variant-numeric: tabular-nums; }
+    .deck-hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="sticky top-0 z-40 bg-[#0f2a4a] text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="hdrBadge" class="w-10 h-9 rounded-lg bg-[#0f766e] flex items-center justify-center font-bold text-xs shrink-0 num">2313</div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold leading-tight truncate">台股 ABC+H / SOP 3.0 多股自動更新儀表板</h1>
+            <p id="hdrMeta" class="text-[11px] text-slate-300 truncate">資料日期：2026-12-21 ｜ 可搭配 GitHub Actions 每日盤後自動更新</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+          <select id="stockSelector" class="bg-slate-800 text-white border border-teal-400/60 rounded-lg px-2.5 py-1.5 text-xs font-semibold" aria-label="切換標的"></select>
+          <button id="openJsonModalBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#0f766e] hover:bg-[#0d625b] text-white text-xs font-semibold whitespace-nowrap">匯入 / 匯出 data.json</button>
+          <div class="flex items-center gap-1 bg-slate-900/40 p-1 rounded-lg">
+            <button id="modeDashboardBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-[#0f2a4a]">儀表板總覽</button>
+            <button id="modeDeckBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-200 hover:text-white">16 頁圖卡</button>
+          </div>
+        </div>
+      </div>
+
+      <nav id="dashboardTabs" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
+        <button data-tab="overview" class="tab-btn active px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-white">01 摘要</button>
+        <button data-tab="industry" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">02–03 產業與現金流</button>
+        <button data-tab="technical" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">04–05 技術與檢核</button>
+        <button data-tab="chips" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">06 籌碼</button>
+        <button data-tab="financials" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">07–08 財報與月營收</button>
+        <button data-tab="valuation" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">09–11 推演與估值</button>
+        <button data-tab="governance" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">12–14 驗證與 96 格</button>
+        <button data-tab="sources" class="tab-btn px-3 py-1.5 rounded-md border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20">15–16 來源索引</button>
+      </nav>
+
+      <div id="deckControls" class="deck-hidden flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <button id="prevSlideBtn" type="button" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 font-semibold disabled:opacity-40">← 上一張</button>
+          <button id="nextSlideBtn" type="button" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 font-semibold disabled:opacity-40">下一張 →</button>
+          <span id="slideIndicator" class="text-slate-200 font-semibold num ml-1">01 / 16</span>
+        </div>
+        <select id="slideJumpSelect" class="bg-slate-800 text-white border border-white/25 rounded-md px-2.5 py-1.5 text-xs max-w-[55%]" aria-label="跳至圖卡"></select>
+      </div>
+    </div>
+  </header>
+
+  <main id="cardsRoot" class="max-w-5xl mx-auto px-3 sm:px-5 py-5 space-y-6"></main>
+
+  <!-- JSON Import/Export Modal -->
+  <div id="jsonModal" class="deck-hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-[#0f2a4a] text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">匯入 / 匯出 data.json</h3>
+          <p class="text-[11px] text-slate-300">更新後會暫存於 localStorage；部署到 GitHub Pages 時會自動讀取最新 data.json</p>
+        </div>
+        <button id="closeJsonModalBtn" type="button" class="text-slate-200 hover:text-white text-xl leading-none px-2">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 overflow-y-auto text-xs">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="downloadJsonBtn" type="button" class="px-3 py-1.5 rounded-md bg-[#0f2a4a] text-white font-semibold hover:bg-[#1b3f6b]">下載目前 data.json</button>
+          <label class="px-3 py-1.5 rounded-md bg-[#0f766e] text-white font-semibold hover:bg-[#0d625b] cursor-pointer">
+            上傳 .json 覆蓋更新
+            <input id="uploadJsonFile" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="resetDefaultBtn" type="button" class="px-3 py-1.5 rounded-md bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100">還原內建資料</button>
+        </div>
+        <textarea id="jsonArea" rows="10" class="w-full border border-slate-300 rounded-md p-2.5 font-mono bg-slate-50 text-[11px]"></textarea>
+        <div class="flex items-center justify-between">
+          <span id="jsonStatus" class="font-semibold"></span>
+          <button id="applyJsonBtn" type="button" class="px-4 py-1.5 rounded-lg bg-[#0f766e] hover:bg-[#0d625b] text-white font-semibold">套用 JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_DATA = {"meta": {"schema_version": "1.0", "title": "台股 ABC+H / SOP 3.0 多股互動研究儀表板", "updated_at": "2026-12-21T22:00:00+08:00", "data_date": "2026-12-21", "note": "預設內建 2313 華通、2308 台達電完整 16 頁架構與 2330 台積電快篩基準；執行 scripts/update_data.py 可每日盤後自動更新。"}, "stocks": {"2313": {"code": "2313", "name": "華通", "version": "2313-20261221 · V0.1 · M12 L1 候選", "headline": "華通的長下影線，還差哪一步？", "summary": "上週跌到 150.5 元後買盤進場，週一開高卻收在全日低點附近。以 30~60 天波段來看，先看週收能否站回 5 週線，再看外資賣壓有沒有減輕。", "close": 180.0, "change": -7.0, "change_pct": -3.74, "ohlc_today": {"o": 193.0, "h": 195.0, "l": 179.0, "c": 180.0, "v": 51169}, "mdd_20d": 29.09, "mdd_note": "12/03 235.5 → 12/15 167.0（超出 12% 門檻）", "ma5w_threshold": 198.0, "prev4w_closes": [184.5, 217.0, 203.5, 187.0], "week_open": 193.0, "prev_week_high": 201.0, "z20": -0.71, "ret_5d": -1.91, "ma": {"ma5": 178.8, "ma10": 194.55, "ma20": 197.05, "ma5w": 194.4, "ma10w": 191.55}, "c_verdict_title": "C 方研判：先觀察，尚未符合波段篩選", "c_verdict_body": "明年若營收達 1,090 億元，毛利率卻停在第三季的 21.33%，沿用其他基準假設，EPS 約 9.29 元，按 18 倍僅約 167.30 元。現價需要毛利率再提升。H 方尚未裁定。", "dates": ["11/24", "11/25", "11/26", "11/27", "11/30", "12/01", "12/02", "12/03", "12/04", "12/07", "12/08", "12/09", "12/10", "12/11", "12/14", "12/15", "12/16", "12/17", "12/18", "12/21"], "closes": [169.5, 153.0, 168.0, 184.5, 202.5, 222.5, 226.0, 235.5, 217.0, 217.0, 224.0, 214.5, 226.0, 203.5, 183.5, 167.0, 174.0, 186.0, 187.0, 180.0], "volumes": [2165, 21928, 37321, 48385, 27702, 37246, 112637, 84403, 13732, 12635, 12070, 7833, 12798, 20937, 51125, 44925, 63267, 109426, 72520, 51169], "horizons": [{"label": "30 天", "due": "2027/01/20", "primary": "2027/01/20", "low": 163.43, "base": 183.3, "high": 208.79}, {"label": "90 天", "due": "2027/03/21", "primary": "2027/03/22", "low": 138.57, "base": 188.24, "high": 251.97}, {"label": "180 天", "due": "2027/06/19", "primary": "2027/06/21", "low": 97.13, "base": 196.49, "high": 323.95}, {"label": "365 天", "due": "2027/12/21", "primary": "2027/12/21", "low": 106.39, "base": 232.2, "high": 405.09}], "industry": {"title": "衛星與資料中心要成長多快？", "subtitle": "管理層預期 2027 年 AI 資料中心與低軌衛星合計營收占比可超過一半（逾 545 億元）。", "kpis": [["第三季航太占比", "約 22%", "包含衛星等應用"], ["第三季資料中心", "約 10%", "高速光通訊模組板"], ["明年兩類合計門檻", "逾 545 億", "1,090 億的 50% 以上"]], "bar_labels": ["第三季兩類合計", "第三季單純年化", "2027 目標下限"], "bar_values": [72.27, 289.08, 545.0], "upside_note": "首季營收不低於第四季，新產品營收占比與毛利率同升，應收回收天數沒有明顯拉長。", "downside_note": "客戶推遲驗證、量產良率低於預期，或價格讓利使新增出貨無法覆蓋折舊與研發費用。"}, "cashflow": {"title": "第三季賺了 22 億，現金去了哪裡？", "subtitle": "第三季營業現金淨流出 31.63 億元；排除其他金融資產變動後轉正至 +13.00 億元，但仍低於資本支出 57.46 億元。", "kpis": [["報表營業現金流", "-31.63 億", "前三季減上半年"], ["排除其他金融資產", "+13.00 億", "分析用調整"], ["調整後扣資本支出", "-44.47 億", "購置廠房設備 57.46 億"]], "note": "9 月底期末現金 120.41 億、一般定存 148.30 億，第三季籌資淨流入 91.37 億（含現增約 85.96 億）。"}, "checklist": [{"name": "第二季漲幅不超過 35%", "detail": "3 月底 248 元至 6 月底 232.5 元（-6.25%）", "status": "符合"}, {"name": "Z 分數不高於 0.5", "detail": "近 20 日均價 197.05、母體標準差 24.01，Z = -0.71", "status": "符合"}, {"name": "近 5 日漲幅不超過 15%", "detail": "12/14 的 183.5 元至 12/21 的 180 元（-1.91%）", "status": "符合"}, {"name": "最大回撤低於 12%", "detail": "12/03 的 235.5 元跌至 12/15 的 167 元（29.09%）", "status": "未通過"}, {"name": "至少 3 個分點同步買超", "detail": "12/18 可見多家淨買超，12/21 待核", "status": "待核"}], "chips": {"as_of": "2026-12-18", "foreign_5d": -41234, "trust_5d": 11739, "dealer_5d": 241, "total_5d": -29254, "margin_balance": 27376, "margin_change": -3236, "short_note": "借券賣出餘額 77,107 張（較前日 -4 張），融資軟體估算成本 198.53 元。"}, "financials": {"q_labels": ["2026 Q1", "2026 Q2", "2026 Q3", "前三季"], "q_rev": ["195.48", "199.92", "225.85", "621.25"], "q_gm": ["17.98%", "18.51%", "21.33%", "19.37%"], "q_opm": ["9.92%", "9.76%", "12.40%", "10.77%"], "q_eps": ["1.26", "1.24", "1.80", "4.31"], "ttm_eps": 6.2, "bvps": 48.38}, "rev2025": [52.81, 52.01, 62.48, 65.01, 59.83, 57.17, 59.95, 65.62, 74.92, 70.41, 67.47, 72.28], "rev2026": [74.04, 52.01, 69.43, 63.15, 67.62, 69.15, 69.55, 70.12, 86.17, 87.83, 82.79, 82.79], "rev_note": "11 月年增 22.71%、月減 5.74%；前 11 月累計 791.87 億元（+15.15%）。12 月為持平試算值。", "valuation": {"eps_bear": 6.07, "pe_bear": 16, "eps_base": 10.92, "pe_base": 18, "eps_bull": 14.72, "pe_bull": 22, "ext_target": 285.0, "ext_note": "媒體引述投顧 2027E EPS 14.21 元／目標價 285 元（華通已澄清未提供財測）。"}, "matrix": [["M01 月營收預測", ["A 有", "A 有", "C 部", "B 部", "C 部", "B 部", "B 缺", "—"]], ["M02 八季度營收", ["A 部", "A 有", "A 缺", "A 部", "A 部", "B 部", "B 缺", "—"]], ["M03 訂單轉營收", ["C 部", "B 有", "A 缺", "A 部", "A 缺", "B 缺", "B 缺", "—"]], ["M04 毛利率預測", ["A 有", "B 有", "C 缺", "A 部", "A 部", "A 部", "B 缺", "—"]], ["M05 營益與槓桿", ["A 有", "A 部", "C 缺", "B 部", "A 部", "A 有", "B 缺", "—"]], ["M06 EPS與淨利", ["A 有", "A 部", "C 缺", "B 部", "A 部", "A 有", "B 部", "C 部"]], ["M07 三大報表", ["A 有", "A 有", "C 缺", "B 有", "B 部", "A 有", "B 缺", "—"]], ["M08 現金流與DCF", ["A 有", "B 部", "C 缺", "B 部", "B 部", "A 部", "B 缺", "B 部"]], ["M09 相對估值", ["A 有", "B 部", "C 部", "C 部", "B 部", "A 部", "A 缺", "A 部"]], ["M10 機率估值", ["A 部", "B 部", "B 缺", "B 缺", "B 部", "A 缺", "B 缺", "A 部"]], ["M11 風險壓力測試", ["A 有", "A 有", "A 缺", "A 部", "A 部", "A 部", "B 部", "A 有"]], ["M12 回測與校準", ["A 部", "A 部", "C 部", "B 部", "B 部", "A 部", "B 缺", "A 缺"]]], "triggers": [["下個收盤 / 12/24", "補 12/21 分點、法人、借券與融資，確認週收是否高於 198 元及突破 201 元後承接。"], ["12 月營收公布", "低於 70 億即低於保守假設；高於 79.38 億可使第四季達 250 億元。"], ["2026 年報", "重算存貨天數與現金流，觀察扣除定存影響後能否覆蓋擴產支出。"], ["2027 Q1 / 法說", "若季減且毛利率低於 22%，回查量產與成本；追蹤 180 億可轉債定價。"]], "sources": ["華通 2026 Q1–Q3 財報、2026 每月營業額、12/03 自結、12/15 可轉債公告、12/16 澄清公告", "證交所日報 / 加權指數 / 2027 行事曆、聚財網歷史日 K、玩股網與 MoneyDJ 月營收、HiStock 三大法人與分點"]}, "2308": {"code": "2308", "name": "台達電", "version": "2308-20261221 · V0.1 · M12 L1 候選", "headline": "強彈站回 5 週線，短線急漲後還看什麼？", "summary": "台達電自 12/15 低點 919 元強彈至 12/21 收盤 1,110 元（近 5 日漲 18.09%），已站上 5/10/20 日線與動態 5 週線門檻 1,082.5 元。但近 20 日回撤仍達 25.59%。", "close": 1110.0, "change": 60.0, "change_pct": 5.71, "ohlc_today": {"o": 1090.0, "h": 1125.0, "l": 1065.0, "c": 1110.0, "v": 12708}, "mdd_20d": 25.59, "mdd_note": "12/03 1,235 → 12/15 919（超出 12% 門檻）", "ma5w_threshold": 1082.5, "prev4w_closes": [1125.0, 1200.0, 955.0, 1050.0], "week_open": 1090.0, "prev_week_high": 1235.0, "z20": 0.42, "ret_5d": 18.09, "ma": {"ma5": 1017.0, "ma10": 1014.0, "ma20": 1074.75, "ma5w": 1088.0, "ma10w": 1105.0}, "c_verdict_title": "C 方研判：籌碼轉強、基本面紮實，惟短線 5 日漲幅與回撤雙超限", "c_verdict_body": "外資連 4 買並站回 5 週線，表現優於多數權值股。但近 5 日彈升 18.09% 超過 15% 門檻，且 Q3 毛利率降至 34.08% 仍待缺料緩解驗證。先觀察 1,082.5 元週收盤防守與 1,235 元前高壓力。", "dates": ["11/24", "11/25", "11/26", "11/27", "11/30", "12/01", "12/02", "12/03", "12/04", "12/07", "12/08", "12/09", "12/10", "12/11", "12/14", "12/15", "12/16", "12/17", "12/18", "12/21"], "closes": [1085, 1055, 1120, 1125, 1165, 1165, 1125, 1235, 1200, 1080, 1075, 1040, 1045, 955, 940, 919, 971, 1035, 1050, 1110], "volumes": [968, 38144, 20839, 14486, 22013, 17696, 14964, 19844, 24884, 15469, 15096, 10591, 10711, 15891, 12404, 14498, 20248, 12258, 14596, 12708], "horizons": [{"label": "30 天", "due": "2027/01/20", "primary": "2027/01/20", "low": 1040.0, "base": 1152.0, "high": 1269.2}, {"label": "90 天", "due": "2027/03/21", "primary": "2027/03/22", "low": 935.0, "base": 1215.0, "high": 1508.0}, {"label": "180 天", "due": "2027/06/19", "primary": "2027/06/21", "low": 760.0, "base": 1320.0, "high": 1906.0}, {"label": "365 天", "due": "2027/12/21", "primary": "2027/12/21", "low": 701.0, "base": 1418.0, "high": 2106.0}], "industry": {"title": "液冷與 800V HVDC 能接棒下一波成長嗎？", "subtitle": "法說確認液冷前三季逾 600 億元（Q3 占比約 13%），800V HVDC 預計 2027 下半年放量。", "kpis": [["Q3 液冷營收占比", "約 13%", "前三季逾 600 億元"], ["液冷全年成長估", "70%–80%", "2025 年約 500 多億"], ["800V / ±400V 占比", "2026 約 1%", "2027H2 起加速放量"]], "bar_labels": ["2024 全年液冷", "2025 全年液冷", "2026 前三季(逾)"], "bar_values": [15, 500, 600], "upside_note": "供應鏈長短料緩解，材料漲價順利轉嫁，毛利率回升至 35.5% 以上且 800V 提前放量。", "downside_note": "資料中心缺電導致建置遞延、AI 新設備 3 年加速折舊壓縮營益率。"}, "cashflow": {"title": "高資本支出下，自由現金流還撐得住嗎？", "subtitle": "Q3 自由現金流達 +269.69 億元（台股第 2 高），足以內部支應擴廠與配息，惟全年 CapEx 升至約 700 億。", "kpis": [["Q3 自由現金流", "+269.69 億", "財報狗統計台股第 2 高"], ["2026 CapEx 預估", "約 700 億", "較 2025 年 466 億 +50%"], ["AI 新設備折舊", "3 年攤提", "2026 年 4 月起適用"]], "note": "Q3 提列存貨備抵跌價損失約占營收 1.7%，原物料成本增約 2%，隨 Q4–2027 Q1 出貨預期部分迴轉。"}, "checklist": [{"name": "Z 分數不高於 0.5", "detail": "20 日均價 1,074.75、母體標準差 83.16，Z = +0.42", "status": "符合"}, {"name": "近 5 日漲幅不超過 15%", "detail": "12/14 的 940 元漲至 12/21 的 1,110 元（+18.09%）", "status": "未通過"}, {"name": "最大回撤低於 12%", "detail": "12/03 的 1,235 元跌至 12/15 的 919 元（25.59%）", "status": "未通過"}, {"name": "第二季漲幅不超過 35%", "detail": "待補完整 3 月底與 6 月底對齊收盤", "status": "待核"}, {"name": "至少 3 個分點同步買超", "detail": "外資連 4 買已轉正，缺 12/21 分點日報", "status": "待核"}], "chips": {"as_of": "2026-12-18", "foreign_5d": 4394, "trust_5d": -647, "dealer_5d": -1500, "total_5d": 2247, "margin_balance": 9008, "margin_change": -328, "short_note": "外資持股比 58.21%（連買 4 日），融券 127 張、券資比 1.41%，融資籌碼乾淨。"}, "financials": {"q_labels": ["2026 Q1", "2026 Q2", "2026 Q3", "前三季"], "q_rev": ["1,593.52", "1,832.57", "1,970.59", "5,396.68"], "q_gm": ["—", "35.64%", "34.08%", "—"], "q_opm": ["—", "16.68%", "16.55%", "16.97%"], "q_eps": ["7.91", "9.68", "9.04", "26.64"], "ttm_eps": 33.3, "bvps": 122.5}, "rev2025": [373.86, 380.9, 434.44, 407.82, 410.45, 422.08, 453.97, 478.6, 570.61, 573.84, 505.43, 536.86], "rev2026": [496.75, 498.97, 597.8, 586.92, 589.62, 656.03, 670.73, 645.86, 654.0, 746.66, 719.59, 719.59], "rev_note": "11 月 719.59 億創歷史次高（YoY +42.37%）；前 11 月累計 6,862.93 億元（+36.93%）。", "valuation": {"eps_bear": 47.5, "pe_bear": 16, "eps_base": 60.0, "pe_base": 22, "eps_bull": 73.3, "pe_bull": 26, "ext_target": 1500.0, "ext_note": "國內券商目標價 1,500 元（Buy，2026/11/17）；瑞銀高點目標價 2,750 元。"}, "matrix": [["M01 月營收預測", ["A 有", "A 有", "C 部", "B 部", "C 部", "B 部", "B 缺", "—"]], ["M02 八季度營收", ["A 部", "A 有", "A 缺", "A 部", "A 部", "B 部", "B 缺", "—"]], ["M03 訂單轉營收", ["C 部", "B 有", "A 缺", "A 部", "A 缺", "B 缺", "B 缺", "—"]], ["M04 毛利率預測", ["A 部", "B 有", "C 缺", "A 部", "A 部", "A 部", "B 缺", "—"]], ["M05 營益與槓桿", ["A 部", "A 部", "C 缺", "B 部", "A 部", "A 部", "B 缺", "—"]], ["M06 EPS與淨利", ["A 有", "A 部", "C 缺", "B 部", "A 部", "A 有", "B 部", "C 部"]], ["M07 三大報表", ["A 部", "A 有", "C 缺", "B 部", "B 部", "A 部", "B 缺", "—"]], ["M08 現金流與DCF", ["A 部", "B 部", "C 缺", "B 部", "B 部", "A 部", "B 缺", "B 部"]], ["M09 相對估值", ["A 有", "B 部", "C 部", "C 部", "B 部", "A 部", "A 部", "A 有"]], ["M10 機率估值", ["A 部", "B 部", "B 缺", "B 缺", "B 部", "A 缺", "B 缺", "A 部"]], ["M11 風險壓力測試", ["A 部", "A 有", "A 缺", "A 部", "A 部", "A 部", "B 部", "A 部"]], ["M12 回測與校準", ["A 部", "A 部", "C 部", "B 部", "B 部", "A 部", "B 缺", "A 缺"]]], "triggers": [["本週收盤 / 12/24", "確認週收盤是否站穩 1,082.5 元（動態 5 週線），並追蹤外資是否延續連買。"], ["12 月營收公布", "高於 719.6 億維持強勁；若低於 650 億則檢查資料中心拉貨是否遞延。"], ["2026 年報 / Q4 法說", "驗證 Q3 存貨備抵（1.7%）是否迴轉、毛利率重返 35.5%。"], ["2027 800V 進度", "追蹤輝達新平台導入 800V HVDC 的時程與單櫃貢獻。"]], "sources": ["財報狗 2026 Q3 法說逐字稿、EPS 與自由現金流統計、口袋證券 Q2 財報與 CapEx 整理", "Goodinfo / 玩股網月營收與日線、嗨投資 / 鉅亨網三大法人、PressPlay / 經濟日報"]}, "2330": {"code": "2330", "name": "台積電", "version": "2330-20261218 · 基準預載 · 待排程補齊日線", "headline": "前 11 月營收破 5 兆元，先進製程續領跑", "summary": "11 月營收 5,619.07 億元（年增 63.53%），連續四個月站穩 5,000 億大關；Q3 EPS 29.43 元、毛利率 66.4%，基本面創高。", "close": 2125.0, "change": 0.0, "change_pct": 0.0, "ohlc_today": {"o": 2125.0, "h": 2125.0, "l": 2125.0, "c": 2125.0, "v": 0}, "mdd_20d": 0.0, "mdd_note": "待 scripts/update_data.py 執行抓取近 20 日收盤後自動重算", "ma5w_threshold": 2125.0, "prev4w_closes": [2125.0, 2125.0, 2125.0, 2125.0], "week_open": 2125.0, "prev_week_high": 2125.0, "z20": 0.0, "ret_5d": 0.0, "ma": {"ma5": 2125.0, "ma10": 2125.0, "ma20": 2125.0, "ma5w": 2125.0, "ma10w": 2125.0}, "c_verdict_title": "C 方研判：基本面最強，執行每日腳本後將自動補齊日線與籌碼", "c_verdict_body": "目前預載 2026 Q3 財報（毛利率 66.4%、EPS 29.43 元）與 11 月營收（5,619 億，YoY +63.53%）。部署 GitHub Actions 並執行 update_data.py 後即可每日更新日 K、三大法人、融資與均線檢核。", "dates": ["12/18"], "closes": [2125.0], "volumes": [0], "horizons": [{"label": "30 天", "due": "2027/01/20", "primary": "2027/01/20", "low": 2000.0, "base": 2200.0, "high": 2400.0}, {"label": "90 天", "due": "2027/03/21", "primary": "2027/03/22", "low": 1950.0, "base": 2300.0, "high": 2650.0}, {"label": "180 天", "due": "2027/06/19", "primary": "2027/06/21", "low": 1900.0, "base": 2450.0, "high": 2900.0}, {"label": "365 天", "due": "2027/12/21", "primary": "2027/12/21", "low": 2000.0, "base": 2650.0, "high": 3200.0}], "industry": {"title": "N2 / N3 先進製程與先進封裝動能", "subtitle": "受惠 AI 晶片與先進製程放量，10 月創 5,868.90 億歷史新高，11 月維持 5,619.07 億元。", "kpis": [["11 月合併營收", "5,619.07 億", "YoY +63.53%"], ["前 11 月累計", "50,475.24 億", "YoY +45.3%"], ["Q3 稅後純益", "7,630.6 億", "YoY +68.7%"]], "bar_labels": ["2026 Q3 稅後純益", "2026/11 營收", "2026/10 新高營收"], "bar_values": [7630.6, 5619.07, 5868.9], "upside_note": "N2 良率與 CoWoS 產能持續超預期，毛利率穩守 65% 以上。", "downside_note": "全球雲端資本支出放緩或匯率急升壓抑毛利率表現。"}, "cashflow": {"title": "現金與資本支出雙高結構", "subtitle": "Q3 自由現金流達 6,422.3 億元，總資產突破 10 兆元，負債比不到三成。", "kpis": [["Q3 自由現金流", "+6,422 億", "台股第 1 高"], ["現金及約當現金", "3.62 兆元", "較 2025 Q4 的 2.77 兆大增"], ["負債占比", "低於 30%", "股東權益占 70.1%"]], "note": "設備與現金雙高，本業創現能力足以完全覆蓋高資本支出與現金股利。"}, "checklist": [{"name": "Z 分數不高於 0.5", "detail": "待 update_data.py 補齊近 20 日收盤後計算", "status": "待核"}, {"name": "近 5 日漲幅不超過 15%", "detail": "待補齊近 5 日收盤", "status": "待核"}, {"name": "最大回撤低於 12%", "detail": "待補齊近 20 日收盤", "status": "待核"}, {"name": "第二季漲幅不超過 35%", "detail": "待核對", "status": "待核"}, {"name": "至少 3 個分點同步買超", "detail": "待補齊籌碼資料", "status": "待核"}], "chips": {"as_of": "待更新", "foreign_5d": 0, "trust_5d": 0, "dealer_5d": 0, "total_5d": 0, "margin_balance": 0, "margin_change": 0, "short_note": "部署 GitHub Actions 後每日自動抓回 TWSE 三大法人與融資餘額。"}, "financials": {"q_labels": ["2026 Q1", "2026 Q2", "2026 Q3", "參考"], "q_rev": ["—", "—", "—", "11月累計 5.05 兆"], "q_gm": ["—", "—", "66.40%", "—"], "q_opm": ["—", "—", "—", "—"], "q_eps": ["—", "—", "29.43", "—"], "ttm_eps": 107.87, "bvps": 0.0}, "rev2025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3436.1, 0], "rev2026": [0, 0, 0, 0, 0, 0, 0, 0, 0, 5868.9, 5619.07, 5619.07], "rev_note": "10 月 5,868.90 億創新高，11 月 5,619.07 億（+63.53%），其餘月份待補齊。", "valuation": {"eps_bear": 105.0, "pe_bear": 18, "eps_base": 120.0, "pe_base": 20, "eps_bull": 135.0, "pe_bull": 23, "ext_target": 2650.0, "ext_note": "預留外部目標價對照欄位，目前約 19.7 倍本益比（新聞引述參考）。"}, "matrix": [["M01 月營收預測", ["A 部", "A 有", "C 部", "B 部", "C 部", "B 部", "B 缺", "—"]], ["M02 八季度營收", ["A 部", "A 部", "A 缺", "A 部", "A 部", "B 部", "B 缺", "—"]], ["M03 訂單轉營收", ["C 部", "B 部", "A 缺", "A 部", "A 缺", "B 缺", "B 缺", "—"]], ["M04 毛利率預測", ["A 部", "B 部", "C 缺", "A 部", "A 部", "A 部", "B 缺", "—"]], ["M05 營益與槓桿", ["A 部", "A 部", "C 缺", "B 部", "A 部", "A 部", "B 缺", "—"]], ["M06 EPS與淨利", ["A 部", "A 部", "C 缺", "B 部", "A 部", "A 有", "B 部", "C 部"]], ["M07 三大報表", ["A 部", "A 部", "C 缺", "B 部", "B 部", "A 部", "B 缺", "—"]], ["M08 現金流與DCF", ["A 部", "B 部", "C 缺", "B 部", "B 部", "A 部", "B 缺", "B 部"]], ["M09 相對估值", ["A 有", "B 部", "C 部", "C 部", "B 部", "A 部", "A 缺", "A 部"]], ["M10 機率估值", ["A 部", "B 部", "B 缺", "B 缺", "B 部", "A 缺", "B 缺", "A 部"]], ["M11 風險壓力測試", ["A 部", "A 部", "A 缺", "A 部", "A 部", "A 部", "B 部", "A 部"]], ["M12 回測與校準", ["A 部", "A 部", "C 部", "B 部", "B 部", "A 部", "B 缺", "A 缺"]]], "triggers": [["部署自動更新", "執行 scripts/update_data.py 補齊近 20 日收盤、均線與三大法人。"], ["12 月營收公布", "確認是否延續單月 5,000 億元以上水準與 Q4 財測達陣。"]], "sources": ["財報狗 2026 Q3 總資產與自由現金流報告、聯合新聞網、CMoney 2026/12/17–21 統計"]}}};
+    const STORAGE_KEY = "abch_multi_pack_data_v1";
+    let appData = FALLBACK_DATA;
+    let activeCode = "2313";
+    let currentMode = "dashboard";
+    let currentTab = "overview";
+    let currentSlide = 1;
+    const charts = {};
+
+    function destroyCharts() {
+      Object.values(charts).forEach(ch => { if (ch && typeof ch.destroy === "function") ch.destroy(); });
+      Object.keys(charts).forEach(k => delete charts[k]);
+    }
+
+    function fmtNum(n, digits = 2) {
+      return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+
+    function badgeHtml(status) {
+      const cls = status === "符合" ? "badge-pass" : status === "未通過" ? "badge-fail" : "badge-wait";
+      return `<span class="${cls} px-2 py-0.5 rounded-full text-[11px] font-bold">${status}</span>`;
+    }
+
+    function renderSelector() {
+      const sel = document.getElementById("stockSelector");
+      const list = Object.values(appData.stocks || {});
+      sel.innerHTML = list.map(s => `<option value="${s.code}">${s.code} ${s.name}</option>`).join("");
+      if (!appData.stocks[activeCode]) activeCode = list[0].code;
+      sel.value = activeCode;
+      document.getElementById("hdrBadge").textContent = activeCode;
+      document.getElementById("hdrMeta").textContent = `資料日期：${appData.meta.data_date} ｜ 已載入 ${list.length} 檔標的 ｜ 支援 GitHub Actions 每日自動更新`;
+    }
+
+    function cardWrap(num, group, title, eyebrow, heading, subtitle, bodyHtml, footerLeft, stock) {
+      const p = String(num).padStart(2, "0");
+      return `
+        <section class="report-card" data-group="${group}" data-card="${num}" data-title="${p} ${title}">
+          <div class="card-topbar">
+            <span class="font-semibold">${stock.name} ${stock.code} ｜ ABC+H / SOP 3.0</span>
+            <span class="text-slate-200">${appData.meta.data_date} 盤後研究 · ${p}</span>
+          </div>
+          <div class="p-4 sm:p-6 space-y-5">
+            <div>
+              <p class="eyebrow">${eyebrow}</p>
+              <h2 class="text-xl sm:text-2xl font-bold text-[#0f2a4a] mt-1">${heading}</h2>
+              ${subtitle ? `<p class="text-sm text-slate-600 mt-1.5 leading-relaxed">${subtitle}</p>` : ""}
+            </div>
+            ${bodyHtml}
+          </div>
+          <div class="card-footer">
+            <span>${footerLeft}</span>
+            <span class="font-semibold text-[#0f2a4a]">${stock.code} ${p} / 16</span>
+          </div>
+        </section>`;
+    }
+
+    function renderAllCards() {
+      destroyCharts();
+      const s = appData.stocks[activeCode];
+      const upColor = s.change >= 0 ? "text-[#dc2626]" : "text-emerald-700";
+      const sign = s.change >= 0 ? "+" : "";
+      const c01 = cardWrap(1, "overview", "研究摘要", `P01、P12–14 / ${s.version}`, s.headline, s.summary, `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="kpi-card">
+            <div class="text-xs text-slate-500">最新收盤價</div>
+            <div class="text-2xl font-extrabold ${upColor} num mt-0.5">${fmtNum(s.close, s.close >= 1000 ? 1 : 2)} 元</div>
+            <div class="text-xs ${upColor} font-medium mt-0.5">${sign}${fmtNum(s.change, 1)} 元（${sign}${fmtNum(s.change_pct, 2)}%）</div>
+          </div>
+          <div class="kpi-card amber">
+            <div class="text-xs text-amber-800">近 20 日最大回撤</div>
+            <div class="text-2xl font-extrabold text-[#92400e] num mt-0.5">${fmtNum(s.mdd_20d, 2)}%</div>
+            <div class="text-xs text-amber-900/80 mt-0.5">${s.mdd_note}</div>
+          </div>
+          <div class="kpi-card mint">
+            <div class="text-xs text-[#0f766e]">本週動態 5 週線門檻</div>
+            <div class="text-2xl font-extrabold text-[#0f766e] num mt-0.5">高於 ${fmtNum(s.ma5w_threshold, 1)}</div>
+            <div class="text-xs text-teal-900/80 mt-0.5">現價 ${s.close >= s.ma5w_threshold ? "暫處線上" : "暫處線下"}</div>
+          </div>
+        </div>
+        <div class="border border-slate-200 rounded-xl p-3 sm:p-4 bg-slate-50/70">
+          <div class="text-xs font-bold text-[#0f2a4a] mb-2">近 20 交易日收盤走勢與成交量</div>
+          <div class="relative h-72 w-full"><canvas id="priceChart"></canvas></div>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table num">
+            <thead><tr><th>日曆天</th><th>保守</th><th>基準</th><th>樂觀</th><th>基準較現價</th></tr></thead>
+            <tbody>${s.horizons.map(h => `<tr><td>${h.label}</td><td>${fmtNum(h.low, 1)}</td><td class="font-bold text-[#0f766e]">${fmtNum(h.base, 1)}</td><td>${fmtNum(h.high, 1)}</td><td class="${h.base >= s.close ? "text-[#0f766e]" : "text-amber-800"} font-semibold">${((h.base/s.close-1)*100)>=0?"+":""}${fmtNum((h.base/s.close-1)*100,2)}%</td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+        <div class="callout-navy">
+          <div class="text-xs font-bold text-teal-300 mb-1">${s.c_verdict_title}</div>
+          <p class="text-sm leading-relaxed text-slate-100">${s.c_verdict_body}</p>
+        </div>`, "資料由 data.json 驅動 ｜ 每日盤後自動更新", s);
+
+      const c02 = cardWrap(2, "industry", "產業與展望", "A 方研究軍師 / P04–05 產業、供需與展望", s.industry.title, s.industry.subtitle, `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${s.industry.kpis.map(([l,v,sub],i) => `<div class="kpi-card ${i===2?"mint":""}"><div class="text-xs text-slate-500">${l}</div><div class="text-2xl font-extrabold text-[#0f2a4a] num mt-0.5">${v}</div><div class="text-xs text-slate-500 mt-0.5">${sub}</div></div>`).join("")}</div>
+        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70"><div class="relative h-52 w-full"><canvas id="indChart"></canvas></div></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="kpi-card mint"><div class="text-xs font-bold text-[#0f766e] mb-1">可支持上修的證據</div><p class="text-xs sm:text-sm">${s.industry.upside_note}</p></div>
+          <div class="kpi-card amber"><div class="text-xs font-bold text-amber-800 mb-1">需要下修的訊號</div><p class="text-xs sm:text-sm">${s.industry.downside_note}</p></div>
+        </div>`, "法說與產業資料快照", s);
+
+      const c03 = cardWrap(3, "industry", "現金流與擴產", "B 方風險長 / P08、P11 現金流", s.cashflow.title, s.cashflow.subtitle, `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${s.cashflow.kpis.map(([l,v,sub],i) => `<div class="kpi-card ${i===1?"mint":i===2?"amber":""}"><div class="text-xs text-slate-600">${l}</div><div class="text-xl font-extrabold text-[#0f2a4a] num mt-0.5">${v}</div><div class="text-xs text-slate-500 mt-0.5">${sub}</div></div>`).join("")}</div>
+        <div class="callout-amber"><p class="text-xs sm:text-sm leading-relaxed">${s.cashflow.note}</p></div>`, "現金流與資本支出檢查", s);
+
+      const prev4Sum = s.prev4w_closes.reduce((a,b)=>a+b,0);
+      const sMin = Math.floor(s.close * 0.8), sMax = Math.ceil(s.close * 1.25);
+      const c04 = cardWrap(4, "technical", "技術面與動態 5 週線", "C 方裁判 / P07、P12 多週期均線", "多週期均線與本週動態 5 週線試算", `前四週週收盤合計 ${fmtNum(prev4Sum,1)} 元，動態 5 週線站穩門檻為 ${fmtNum(prev4Sum/4,1)} 元。`, `
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table num">
+            <thead><tr><th>MA5</th><th>MA10</th><th>MA20</th><th>動態 5 週線</th><th>近 20 日 Z 分數</th><th>近 5 日報酬</th></tr></thead>
+            <tbody><tr><td>${fmtNum(s.ma.ma5,2)}</td><td>${fmtNum(s.ma.ma10,2)}</td><td>${fmtNum(s.ma.ma20,2)}</td><td class="font-bold text-[#0f766e]">${fmtNum((prev4Sum+s.close)/5,2)}</td><td>${s.z20>=0?"+":""}${fmtNum(s.z20,2)}</td><td>${s.ret_5d>=0?"+":""}${fmtNum(s.ret_5d,2)}%</td></tr></tbody>
+          </table>
+        </div>
+        <div class="border border-teal-200 bg-teal-50/50 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-sm font-bold text-[#0f2a4a]">互動試算：模擬本週（12/24）週收盤價</span>
+            <input id="simCloseInp" type="number" step="0.5" min="${sMin}" max="${sMax}" value="${s.close}" class="w-24 border border-teal-400 rounded-md px-2 py-1 text-sm font-bold text-[#0f2a4a] num bg-white" />
+          </div>
+          <input id="simCloseSld" type="range" min="${sMin}" max="${sMax}" step="0.5" value="${s.close}" class="w-full slider-accent" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">動態 5 週線</div><div id="simMa5wOut" class="font-bold text-base num">—</div></div>
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">本週收紅</div><div id="simRedOut" class="mt-0.5">—</div></div>
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">站上 5 週線</div><div id="simMaOkOut" class="mt-0.5">—</div></div>
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">過前週高</div><div id="simHiOkOut" class="mt-0.5">—</div></div>
+          </div>
+        </div>`, "均線與指標由 update_data.py 自動重算", s);
+
+      const c05 = cardWrap(5, "technical", "五項波段進場檢核", "H 方決策支援 / P13 裁定權由使用者保留", "把波段進場條件逐項核對", "套用 SOP 3.0 嚴格檢核門檻，保留 H 方最終裁定權。", `
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table"><thead><tr><th>條件</th><th style="text-align:left">採用口徑與結果</th><th class="w-24">狀態</th></tr></thead>
+          <tbody>${s.checklist.map(x => `<tr><td>${x.name}</td><td style="text-align:left">${x.detail}</td><td>${badgeHtml(x.status)}</td></tr>`).join("")}</tbody></table>
+        </div>`, "不推定持倉，不代為核准或下單", s);
+
+      const c06 = cardWrap(6, "chips", "籌碼與信用交易", "A06 / P07 三大法人與融資", "三大法人近五日買賣超與融資概況", `籌碼統計基準日：${s.chips.as_of}`, `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="kpi-card ${s.chips.foreign_5d>=0?"mint":"amber"}"><div class="text-xs text-slate-600">外資 5 日合計</div><div class="text-2xl font-extrabold num mt-0.5">${s.chips.foreign_5d>=0?"+":""}${s.chips.foreign_5d.toLocaleString()} 張</div></div>
+          <div class="kpi-card ${s.chips.trust_5d>=0?"mint":"amber"}"><div class="text-xs text-slate-600">投信 5 日合計</div><div class="text-2xl font-extrabold num mt-0.5">${s.chips.trust_5d>=0?"+":""}${s.chips.trust_5d.toLocaleString()} 張</div></div>
+          <div class="kpi-card"><div class="text-xs text-slate-500">三大法人合計</div><div class="text-2xl font-extrabold num mt-0.5">${s.chips.total_5d>=0?"+":""}${s.chips.total_5d.toLocaleString()} 張</div></div>
+        </div>
+        <div class="callout-mint"><p class="text-xs sm:text-sm"><strong>融資餘額：</strong>${s.chips.margin_balance.toLocaleString()} 張（${s.chips.margin_change>=0?"+":""}${s.chips.margin_change.toLocaleString()} 張）。${s.chips.short_note}</p></div>`, "籌碼資料來源：證交所／嗨投資／Goodinfo", s);
+
+      const c07 = cardWrap(7, "financials", "季度財報核算", "A02 財務長 / P03、P08", "合併季報關鍵指標", `近四季 EPS：${s.financials.ttm_eps} 元 ｜ 每股淨值：${s.financials.bvps || "待補齊"} 元`, `
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table num">
+            <thead><tr><th>項目</th>${s.financials.q_labels.map(q=>`<th>${q}</th>`).join("")}</tr></thead>
+            <tbody>
+              <tr><td>營業收入（億）</td>${s.financials.q_rev.map(v=>`<td>${v}</td>`).join("")}</tr>
+              <tr><td>毛利率</td>${s.financials.q_gm.map(v=>`<td>${v}</td>`).join("")}</tr>
+              <tr><td>營業利益率</td>${s.financials.q_opm.map(v=>`<td>${v}</td>`).join("")}</tr>
+              <tr class="row-highlight"><td>基本 EPS（元）</td>${s.financials.q_eps.map(v=>`<td>${v}</td>`).join("")}</tr>
+            </tbody>
+          </table>
+        </div>`, "合併報表核閱數值", s);
+
+      const c08 = cardWrap(8, "financials", "月營收比較", "A02 / P03、P08 月營收", "2025 vs 2026 每月合併營收（億元）", s.rev_note, `
+        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70"><div class="relative h-72 w-full"><canvas id="revChart"></canvas></div></div>`, "公開資訊觀測站／玩股網／MoneyDJ", s);
+
+      const c09 = cardWrap(9, "valuation", "獲利與本益比情境", "A02 / P08、P15 年度情境", "2027E 獲利情境與隱含價格", "保守、基準與樂觀情境均未賦予發生機率。", `
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table num">
+            <thead><tr><th>情境</th><th>2027E EPS</th><th>給予本益比</th><th>隱含目標價</th><th>相對現價</th></tr></thead>
+            <tbody>
+              <tr><td>保守</td><td>${fmtNum(s.valuation.eps_bear,2)}</td><td>${s.valuation.pe_bear}x</td><td>${fmtNum(s.valuation.eps_bear*s.valuation.pe_bear,1)}</td><td>${fmtNum((s.valuation.eps_bear*s.valuation.pe_bear/s.close-1)*100,1)}%</td></tr>
+              <tr class="row-highlight"><td>基準</td><td>${fmtNum(s.valuation.eps_base,2)}</td><td>${s.valuation.pe_base}x</td><td>${fmtNum(s.valuation.eps_base*s.valuation.pe_base,1)}</td><td>+${fmtNum((s.valuation.eps_base*s.valuation.pe_base/s.close-1)*100,1)}%</td></tr>
+              <tr><td>樂觀</td><td>${fmtNum(s.valuation.eps_bull,2)}</td><td>${s.valuation.pe_bull}x</td><td>${fmtNum(s.valuation.eps_bull*s.valuation.pe_bull,1)}</td><td>+${fmtNum((s.valuation.eps_bull*s.valuation.pe_bull/s.close-1)*100,1)}%</td></tr>
+            </tbody>
+          </table>
+        </div>`, "研究情境參數", s);
+
+      const eMin = Math.floor(s.valuation.eps_bear * 0.8), eMax = Math.ceil(s.valuation.eps_bull * 1.2);
+      const c10 = cardWrap(10, "valuation", "互動估值試算器", "A02、B 方 / P15 敏感度測試", "2027E EPS × 本益比即時試算", "拖動滑桿觀察不同獲利與倍數假設下的合理價位。", `
+        <div class="border border-teal-200 bg-teal-50/50 rounded-xl p-4 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div><div class="flex justify-between mb-1"><span>2027E 預估 EPS</span><strong id="vEpsLbl" class="num">${fmtNum(s.valuation.eps_base,1)} 元</strong></div><input id="vEpsSld" type="range" min="${eMin}" max="${eMax}" step="0.5" value="${s.valuation.eps_base}" class="w-full slider-accent" /></div>
+            <div><div class="flex justify-between mb-1"><span>給予本益比</span><strong id="vPeLbl" class="num">${s.valuation.pe_base}x</strong></div><input id="vPeSld" type="range" min="12" max="32" step="0.5" value="${s.valuation.pe_base}" class="w-full slider-accent" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">對應目標價</div><div id="vPriceOut" class="text-lg font-extrabold text-[#0f2a4a] num">—</div></div>
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">較現價空間</div><div id="vUpOut" class="text-lg font-extrabold text-[#0f766e] num">—</div></div>
+            <div class="bg-white rounded-lg border p-2.5"><div class="text-slate-500">現價隱含 PE</div><div id="vImpOut" class="text-lg font-extrabold text-[#0f2a4a] num">—</div></div>
+          </div>
+        </div>`, "敏感度壓力測試", s);
+
+      const c11 = cardWrap(11, "valuation", "外部目標價與區間圖", "A、B、C 方 / P06、P10–12", `外部參考目標價：${fmtNum(s.valuation.ext_target,0)} 元`, s.valuation.ext_note, `
+        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70"><div class="relative h-56 w-full"><svg id="dumbbellSvg" class="w-full h-full"></svg></div></div>`, "外部估值僅作差距核對", s);
+
+      const c12 = cardWrap(12, "governance", "前瞻驗證與 CSV 匯出", "P16 / 前瞻驗證", "固定起算採價日與試填評分表", `起算收盤：${fmtNum(s.close,1)} 元，填入到期實際價自動計算誤差與 APE%。`, `
+        <div class="flex justify-end"><button id="exportCsvBtn" type="button" class="px-3 py-1.5 rounded-md bg-[#0f766e] hover:bg-[#0d625b] text-white text-xs font-semibold">匯出驗證表 CSV</button></div>
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table num">
+            <thead><tr><th>期間</th><th>到期</th><th>主採價</th><th>基準試算</th><th>試填實際價</th><th>誤差</th><th>APE%</th><th>區間命中</th></tr></thead>
+            <tbody id="valBody">${s.horizons.map((h,i)=>`<tr><td class="font-bold">${h.label}</td><td>${h.due}</td><td>${h.primary}</td><td class="font-bold text-[#0f766e]">${fmtNum(h.base,2)}</td><td><input type="number" data-i="${i}" placeholder="待到期" class="vi w-20 border border-slate-300 rounded px-1.5 py-0.5 text-xs text-center num"/></td><td id="ve-${i}">—</td><td id="va-${i}">—</td><td id="vh-${i}">—</td></tr>`).join("")}</tbody>
+          </table>
+        </div>`, "Dates: TWSE 2027 Calendar", s);
+
+      const c13 = cardWrap(13, "governance", "96 格證據盤點矩陣", "P02、P09 / F01~F08 × M01~M12", "96 格證據盤點熱力矩陣", "點選任一格檢視需求層級與資料狀態。", `
+        <div class="overflow-x-auto rounded-lg border border-slate-300">
+          <table class="w-full border-collapse text-xs min-w-[680px]">
+            <thead><tr class="bg-[#0f2a4a] text-white"><th class="p-2 text-left w-32">模型 / 情報</th><th class="p-2">F01</th><th class="p-2">F02</th><th class="p-2">F03</th><th class="p-2">F04</th><th class="p-2">F05</th><th class="p-2">F06</th><th class="p-2">F07</th><th class="p-2">F08</th></tr></thead>
+            <tbody id="matBody">${s.matrix.map(([m,cells])=>`<tr><td class="p-2 bg-slate-50 font-semibold text-[#0f2a4a] border border-slate-200 whitespace-nowrap">${m}</td>${cells.map((c,ci)=>`<td class="matrix-cell status-${c==="—"?"無":c.split(" ")[1]} p-2 text-center" data-m="${m}" data-f="F0${ci+1}" data-v="${c}">${c}</td>`).join("")}</tr>`).join("")}</tbody>
+          </table>
+        </div>
+        <div id="matDetail" class="rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs">點選任一格查看狀態明細。</div>`, "FM MATRIX 96 格盤點", s);
+
+      const c14 = cardWrap(14, "governance", "後續追蹤觸發條件", "P09、P17 / 追蹤節點", "哪些新證據會改變結論？", "", `
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="data-table text-left"><thead><tr><th class="w-40">追蹤節點</th><th style="text-align:left">檢核重點</th></tr></thead>
+          <tbody>${s.triggers.map(([k,v])=>`<tr><td class="font-bold">${k}</td><td style="text-align:left">${v}</td></tr>`).join("")}</tbody></table>
+        </div>`, "自動化追蹤需搭配排程腳本", s);
+
+      const c15 = cardWrap(15, "sources", "資料來源索引 1/2", "來源 1/2", "財務、營收與法說來源", "", `<ul class="list-disc pl-5 text-sm text-slate-700 space-y-1.5">${s.sources.map(x=>`<li>${x}</li>`).join("")}</ul>`, "更新日期：" + appData.meta.data_date, s);
+      const c16 = cardWrap(16, "sources", "資料來源索引 2/2", "來源 2/2", "自動更新腳本與版本說明", "", `<div class="callout-mint text-xs sm:text-sm space-y-1.5"><p><strong>GitHub Actions 排程：</strong>每個台股交易日台灣時間 22:00 自動執行 <code>scripts/update_data.py</code> 更新 <code>data.json</code>。</p><p><strong>本機匯入：</strong>若於離線環境檢視，可直接點擊右上角「匯入 / 匯出 data.json」套用最新檔案。</p></div>`, s.version, s);
+
+      document.getElementById("cardsRoot").innerHTML = [c01,c02,c03,c04,c05,c06,c07,c08,c09,c10,c11,c12,c13,c14,c15,c16].join("");
+
+      // Populate deck jump dropdown
+      const jsel = document.getElementById("slideJumpSelect");
+      const allCards = Array.from(document.querySelectorAll("#cardsRoot section.report-card"));
+      jsel.innerHTML = allCards.map(c => `<option value="${c.dataset.card}">${c.dataset.title}</option>`).join("");
+
+      // Charts
+      charts.price = new Chart(document.getElementById("priceChart"), {
+        data: {
+          labels: s.dates,
+          datasets: [
+            { type: "line", label: "收盤價（元）", data: s.closes, borderColor: "#0f2a4a", backgroundColor: "rgba(15,118,110,0.08)", fill: true, tension: 0.2, yAxisID: "y", pointRadius: 3 },
+            { type: "bar", label: "成交量（張）", data: s.volumes, backgroundColor: "rgba(148,163,184,0.45)", yAxisID: "y1" }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { position: "left" }, y1: { position: "right", grid: { drawOnChartArea: false } } } }
+      });
+      charts.ind = new Chart(document.getElementById("indChart"), {
+        type: "bar",
+        data: { labels: s.industry.bar_labels, datasets: [{ label: "億元", data: s.industry.bar_values, backgroundColor: ["#64748b","#0f766e","#0f2a4a"], borderRadius: 6 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+      charts.rev = new Chart(document.getElementById("revChart"), {
+        type: "bar",
+        data: {
+          labels: ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月*"],
+          datasets: [
+            { label: "2025 年", data: s.rev2025, backgroundColor: "#93c5fd", borderRadius: 4 },
+            { label: "2026 年（12月*試算）", data: s.rev2026, backgroundColor: s.rev2026.map((_,i)=>i===11?"#d97706":"#0f766e"), borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      // Interactive Weekly Close Simulator
+      const updateSim = p => {
+        const c = Number(p) || s.close;
+        const ma5w = (prev4Sum + c) / 5;
+        document.getElementById("simMa5wOut").textContent = fmtNum(ma5w, 2);
+        document.getElementById("simRedOut").innerHTML = badgeHtml(c > s.week_open ? "符合" : "未通過");
+        document.getElementById("simMaOkOut").innerHTML = badgeHtml(c > ma5w ? "符合" : "未通過");
+        document.getElementById("simHiOkOut").innerHTML = badgeHtml(c > s.prev_week_high ? "符合" : "未通過");
+      };
+      const ws = document.getElementById("simCloseSld"), wi = document.getElementById("simCloseInp");
+      ws.addEventListener("input", () => { wi.value = ws.value; updateSim(ws.value); });
+      wi.addEventListener("input", () => { ws.value = wi.value; updateSim(wi.value); });
+      updateSim(s.close);
+
+      // Interactive Valuation Simulator
+      const updateVal = () => {
+        const e = Number(document.getElementById("vEpsSld").value);
+        const p = Number(document.getElementById("vPeSld").value);
+        document.getElementById("vEpsLbl").textContent = fmtNum(e, 1) + " 元";
+        document.getElementById("vPeLbl").textContent = fmtNum(p, 1) + "x";
+        const tgt = e * p;
+        const up = (tgt / s.close - 1) * 100;
+        document.getElementById("vPriceOut").textContent = fmtNum(tgt, 1) + " 元";
+        document.getElementById("vUpOut").textContent = (up>=0?"+":"") + fmtNum(up, 2) + "%";
+        document.getElementById("vImpOut").textContent = fmtNum(s.close / e, 2) + "x";
+      };
+      document.getElementById("vEpsSld").addEventListener("input", updateVal);
+      document.getElementById("vPeSld").addEventListener("input", updateVal);
+      updateVal();
+
+      // Dumbbell SVG
+      renderDumbbell(s);
+
+      // Validation Inputs + CSV
+      document.querySelectorAll("#valBody .vi").forEach(inp => inp.addEventListener("input", () => {
+        const i = Number(inp.dataset.i), h = s.horizons[i], v = parseFloat(inp.value);
+        if (isNaN(v) || v <= 0) { document.getElementById(`ve-${i}`).textContent = "—"; document.getElementById(`va-${i}`).textContent = "—"; document.getElementById(`vh-${i}`).textContent = "—"; return; }
+        const err = h.base - v, ape = Math.abs(err) / v * 100;
+        document.getElementById(`ve-${i}`).textContent = (err>=0?"+":"") + fmtNum(err, 2);
+        document.getElementById(`va-${i}`).textContent = fmtNum(ape, 2) + "%";
+        document.getElementById(`vh-${i}`).innerHTML = badgeHtml(v >= h.low && v <= h.high ? "符合" : "未通過");
+      }));
+      document.getElementById("exportCsvBtn").addEventListener("click", () => {
+        const csv = "﻿標的,期間,到期日,主採價日,保守,基準,樂觀\n" + s.horizons.map(h=>`${s.code},${h.label},${h.due},${h.primary},${h.low},${h.base},${h.high}`).join("\n");
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8;"})); a.download = `${s.code}_validation.csv`; a.click();
+      });
+
+      // Matrix click
+      document.querySelectorAll("#matBody .matrix-cell").forEach(td => td.addEventListener("click", () => {
+        document.querySelectorAll("#matBody .matrix-cell").forEach(x=>x.classList.remove("selected"));
+        td.classList.add("selected");
+        document.getElementById("matDetail").innerHTML = `<strong>${td.dataset.m} × ${td.dataset.f}：${td.dataset.v}</strong> — 點選狀態代表本檔標的目前於資料倉中的證據完整度。`;
+      }));
+
+      applyView();
+    }
+
+    function renderDumbbell(s) {
+      const svg = document.getElementById("dumbbellSvg");
+      if (!svg || !svg.parentElement || svg.parentElement.offsetWidth === 0) return;
+      const W = Math.max(svg.parentElement.offsetWidth, 320), H = 224;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const allVals = s.horizons.flatMap(h => [h.low, h.high]).concat([s.close, s.valuation.ext_target]);
+      const minX = Math.min(...allVals) * 0.9, maxX = Math.max(...allVals) * 1.06;
+      const padL = 64, padR = 24, padT = 18, padB = 30;
+      const xPos = v => padL + ((v - minX) / (maxX - minX || 1)) * (W - padL - padR);
+      let out = `<line x1="${xPos(s.close)}" y1="${padT}" x2="${xPos(s.close)}" y2="${H-padB}" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" />`;
+      out += `<text x="${xPos(s.close)}" y="${H-10}" text-anchor="middle" font-size="10" font-weight="700" fill="#0f2a4a">現價 ${fmtNum(s.close,0)}</text>`;
+      const rh = (H - padT - padB) / s.horizons.length;
+      s.horizons.forEach((h, i) => {
+        const cy = padT + rh * (i + 0.5);
+        out += `<text x="${padL-8}" y="${cy+4}" text-anchor="end" font-size="11" font-weight="700" fill="#0f2a4a">${h.label}</text>`;
+        out += `<line x1="${xPos(h.low)}" y1="${cy}" x2="${xPos(h.high)}" y2="${cy}" stroke="#94a3b8" stroke-width="4" opacity="0.55" stroke-linecap="round" />`;
+        out += `<circle cx="${xPos(h.low)}" cy="${cy}" r="6" fill="#b45309" stroke="#fff" stroke-width="1.5" />`;
+        out += `<circle cx="${xPos(h.base)}" cy="${cy}" r="6.5" fill="#0f766e" stroke="#fff" stroke-width="1.5" />`;
+        out += `<circle cx="${xPos(h.high)}" cy="${cy}" r="6" fill="#2563eb" stroke="#fff" stroke-width="1.5" />`;
+        out += `<text x="${xPos(h.base)}" y="${cy-10}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e">${fmtNum(h.base,0)}</text>`;
+      });
+      svg.innerHTML = out;
+    }
+
+    function applyView() {
+      const allCards = Array.from(document.querySelectorAll("#cardsRoot section.report-card"));
+      const tabsNav = document.getElementById("dashboardTabs"), deckCtrl = document.getElementById("deckControls");
+      const md = document.getElementById("modeDashboardBtn"), mk = document.getElementById("modeDeckBtn");
+      if (currentMode === "dashboard") {
+        tabsNav.classList.remove("deck-hidden"); deckCtrl.classList.add("deck-hidden");
+        md.className = "px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-[#0f2a4a]";
+        mk.className = "px-2.5 py-1 rounded-md text-xs font-semibold text-slate-200 hover:text-white";
+        allCards.forEach(c => c.classList.toggle("deck-hidden", c.dataset.group !== currentTab));
+      } else {
+        tabsNav.classList.add("deck-hidden"); deckCtrl.classList.remove("deck-hidden");
+        mk.className = "px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-[#0f2a4a]";
+        md.className = "px-2.5 py-1 rounded-md text-xs font-semibold text-slate-200 hover:text-white";
+        allCards.forEach(c => c.classList.toggle("deck-hidden", Number(c.dataset.card) !== currentSlide));
+        document.getElementById("slideIndicator").textContent = String(currentSlide).padStart(2,"0") + " / 16";
+        document.getElementById("slideJumpSelect").value = String(currentSlide);
+        document.getElementById("prevSlideBtn").disabled = currentSlide <= 1;
+        document.getElementById("nextSlideBtn").disabled = currentSlide >= 16;
+      }
+      renderDumbbell(appData.stocks[activeCode]);
+      Object.values(charts).forEach(ch => { if (ch) ch.resize(); });
+    }
+
+    document.getElementById("stockSelector").addEventListener("change", e => {
+      activeCode = e.target.value;
+      currentSlide = 1;
+      renderSelector();
+      renderAllCards();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.getElementById("modeDashboardBtn").addEventListener("click", () => { currentMode = "dashboard"; applyView(); });
+    document.getElementById("modeDeckBtn").addEventListener("click", () => { currentMode = "deck"; applyView(); });
+    document.querySelectorAll("#dashboardTabs .tab-btn").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll("#dashboardTabs .tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); currentTab = btn.dataset.tab; applyView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }));
+    document.getElementById("slideJumpSelect").addEventListener("change", e => { currentSlide = Number(e.target.value); applyView(); });
+    document.getElementById("prevSlideBtn").addEventListener("click", () => { if (currentSlide > 1) { currentSlide--; applyView(); } });
+    document.getElementById("nextSlideBtn").addEventListener("click", () => { if (currentSlide < 16) { currentSlide++; applyView(); } });
+    document.addEventListener("keydown", e => {
+      if (currentMode !== "deck" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key === "ArrowLeft" && currentSlide > 1) { currentSlide--; applyView(); }
+      if (e.key === "ArrowRight" && currentSlide < 16) { currentSlide++; applyView(); }
+    });
+
+    // Modal JSON handlers
+    const modal = document.getElementById("jsonModal");
+    document.getElementById("openJsonModalBtn").addEventListener("click", () => {
+      modal.classList.remove("deck-hidden");
+      document.getElementById("jsonArea").value = JSON.stringify(appData, null, 2);
+      document.getElementById("jsonStatus").textContent = "";
+    });
+    document.getElementById("closeJsonModalBtn").addEventListener("click", () => modal.classList.add("deck-hidden"));
+    modal.addEventListener("click", e => { if (e.target === modal) modal.classList.add("deck-hidden"); });
+    document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(appData, null, 2)], { type: "application/json;charset=utf-8;" }));
+      a.download = "data.json"; a.click();
+    });
+    function applyJsonText(txt) {
+      const st = document.getElementById("jsonStatus");
+      try {
+        const parsed = JSON.parse(txt);
+        if (!parsed.stocks || typeof parsed.stocks !== "object") throw new Error("缺少 stocks 欄位");
+        appData = parsed;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {}
+        renderSelector(); renderAllCards();
+        st.textContent = "已套用並更新儀表板"; st.className = "font-semibold text-[#0f766e]";
+      } catch (err) {
+        st.textContent = "JSON 格式錯誤：" + err.message; st.className = "font-semibold text-red-700";
+      }
+    }
+    document.getElementById("applyJsonBtn").addEventListener("click", () => applyJsonText(document.getElementById("jsonArea").value));
+    document.getElementById("uploadJsonFile").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => { document.getElementById("jsonArea").value = r.result; applyJsonText(r.result); }; r.readAsText(f);
+    });
+    document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      appData = FALLBACK_DATA; document.getElementById("jsonArea").value = JSON.stringify(appData, null, 2);
+      renderSelector(); renderAllCards();
+      document.getElementById("jsonStatus").textContent = "已還原內建快照"; document.getElementById("jsonStatus").className = "font-semibold text-[#0f766e]";
+    });
+
+    window.addEventListener("resize", () => renderDumbbell(appData.stocks[activeCode]));
+
+    // Boot: prefer live ./data.json on GitHub Pages, fallback to localStorage or inline snapshot
+    (async () => {
+      try {
+        const cached = localStorage.getItem(STORAGE_KEY);
+        if (cached) appData = JSON.parse(cached);
+      } catch (e) {}
+      try {
+        if (location.protocol.startsWith("http")) {
+          const resp = await fetch("./data.json", { cache: "no-store" });
+          if (resp.ok) {
+            const remote = await resp.json();
+            if (remote && remote.stocks) appData = remote;
+          }
+        }
+      } catch (e) {}
+      renderSelector();
+      renderAllCards();
+    })();
+  </script>
+</body>
+</html>
