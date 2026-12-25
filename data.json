@@ -2,7 +2,7 @@
   "meta": {
     "schema_version": "1.0",
     "title": "台股 ABC+H / SOP 3.0 多股互動研究儀表板",
-    "updated_at": "2026-12-25T03:42:47+08:00",
+    "updated_at": "2026-12-26T03:29:16+08:00",
     "data_date": "2026-12-24",
     "note": "預設內建 2313 華通、2308 台達電完整 16 頁架構與 2330 台積電快篩基準；執行 scripts/update_data.py 可每日盤後自動更新。",
     "generated_at": "2026-12-21 17:55 CST",
